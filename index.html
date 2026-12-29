@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>打造精準知識大腦｜智慧文件問答系統 RAG</title>
+<style>
+:root{--bg:#071426;--panel:#10243d;--panel2:#132c49;--cyan:#56d6f2;--blue:#5797ff;--violet:#a78bfa;--green:#55d6a5;--text:#f3f7ff;--muted:#a9bad0;--line:rgba(160,190,230,.2);--gold:#f5c66b}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030a14;color:var(--text);font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+#stage{position:absolute;width:1920px;height:1080px;left:50%;top:50%;transform:translate(-50%,-50%) scale(1);transform-origin:center center;overflow:hidden;background:radial-gradient(ellipse at 82% 12%,rgba(41,107,180,.24),transparent 35%),radial-gradient(ellipse at 8% 92%,rgba(79,70,229,.13),transparent 35%),linear-gradient(135deg,#071426 0%,#091a30 55%,#071326 100%)}
+#stage:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(115,160,210,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(115,160,210,.035) 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(to bottom,black,transparent 95%)}
+.slide{position:absolute;inset:0;padding:82px 112px 74px;display:none;overflow:hidden}
+.slide.active{display:block;animation:fade .28s ease}
+@keyframes fade{from{opacity:.35;transform:translateX(12px)}to{opacity:1;transform:none}}
+.kicker{font-size:22px;letter-spacing:4px;text-transform:uppercase;color:var(--cyan);font-weight:800;margin-bottom:20px}
+h1{font-size:76px;line-height:1.18;letter-spacing:1px;margin:0 0 24px;font-weight:900}
+h2{font-size:54px;line-height:1.2;margin:0 0 34px;font-weight:850;letter-spacing:.5px}
+h3{font-size:29px;margin:0 0 15px}
+p{margin:0}
+.subtitle{font-size:31px;color:#c4d6ed;line-height:1.5}
+.lead{font-size:29px;color:#d8e5f5;line-height:1.55}
+.accent{color:var(--cyan)}
+.muted{color:var(--muted)}
+.footer{position:absolute;bottom:34px;left:112px;right:112px;display:flex;justify-content:space-between;align-items:center;color:#8298b5;font-size:18px;letter-spacing:1px}
+.footer .line{height:1px;background:var(--line);flex:1;margin:0 24px}
+.pill{display:inline-flex;align-items:center;gap:10px;padding:10px 18px;border:1px solid rgba(86,214,242,.35);border-radius:999px;color:#aeeeff;background:rgba(86,214,242,.08);font-size:19px;font-weight:700}
+.grid{display:grid;gap:22px}
+.two{grid-template-columns:1fr 1fr}
+.three{grid-template-columns:repeat(3,1fr)}
+.four{grid-template-columns:repeat(4,1fr)}
+.card{background:linear-gradient(145deg,rgba(20,45,73,.92),rgba(11,29,50,.9));border:1px solid var(--line);border-radius:22px;padding:28px 30px;box-shadow:0 18px 50px rgba(0,0,0,.16)}
+.card p,.card li{font-size:23px;line-height:1.48;color:#c8d7e9}
+.card h3{color:#f4f8ff}
+.icon{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:rgba(86,214,242,.12);color:var(--cyan);font-size:27px;margin-bottom:20px}
+.bullets{list-style:none;padding:0;margin:0;display:grid;gap:18px}
+.bullets li{font-size:27px;line-height:1.42;color:#dbe7f6;display:flex;gap:16px;align-items:flex-start}
+.bullets li:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--cyan);margin-top:14px;flex:none;box-shadow:0 0 14px rgba(86,214,242,.55)}
+.small{font-size:19px;color:var(--muted);line-height:1.45}
+.tag{font-size:17px;color:var(--cyan);letter-spacing:1.5px;font-weight:800}
+.hero-art{position:absolute;right:120px;top:180px;width:760px;height:650px}
+.orb{position:absolute;width:450px;height:450px;border-radius:50%;right:125px;top:85px;background:radial-gradient(circle at 35% 30%,rgba(91,210,255,.35),rgba(63,105,220,.12) 42%,rgba(15,36,72,.02) 70%);border:1px solid rgba(96,202,255,.25);box-shadow:0 0 100px rgba(52,150,255,.15),inset 0 0 70px rgba(95,183,255,.1)}
+.orb:before,.orb:after{content:"";position:absolute;inset:35px;border:1px solid rgba(86,214,242,.3);border-radius:50%;transform:rotateX(68deg) rotateZ(24deg)}
+.orb:after{inset:80px;transform:rotateY(68deg) rotateZ(-35deg)}
+.node{position:absolute;padding:16px 22px;border-radius:15px;background:rgba(12,32,57,.92);border:1px solid rgba(86,214,242,.4);color:#dff8ff;font-weight:700;font-size:20px;box-shadow:0 10px 35px rgba(0,0,0,.25)}
+.n1{top:40px;left:20px}.n2{top:220px;right:0}.n3{bottom:70px;left:30px}.n4{bottom:15px;right:95px}
+.connector{position:absolute;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);transform-origin:left center;opacity:.7}
+.flow{display:flex;align-items:center;gap:15px;margin-top:32px}
+.step{flex:1;text-align:center;padding:24px 15px;border-radius:18px;background:rgba(18,44,72,.9);border:1px solid rgba(86,214,242,.25);min-height:150px}
+.step b{display:block;font-size:25px;margin:8px 0;color:#f3f8ff}.step span{font-size:19px;color:var(--muted)}
+.arrow{font-size:32px;color:var(--cyan);font-weight:800}
+.metric{font-size:45px;color:var(--cyan);font-weight:900}
+.table{width:100%;border-collapse:collapse;font-size:22px;background:rgba(13,32,54,.7);border-radius:18px;overflow:hidden}
+.table th{background:rgba(86,214,242,.13);color:#bdefff;text-align:left;font-size:20px}
+.table td,.table th{padding:20px 24px;border-bottom:1px solid var(--line)}
+.table td{color:#d9e5f3}
+.quote{font-size:38px;line-height:1.45;font-weight:800;color:#f4f8ff;border-left:6px solid var(--cyan);padding-left:28px}
+.note{padding:18px 22px;border-radius:14px;background:rgba(245,198,107,.09);border:1px solid rgba(245,198,107,.25);color:#f5d99b;font-size:19px;line-height:1.5}
+.source{background:rgba(85,214,165,.08);border:1px solid rgba(85,214,165,.28);border-radius:16px;padding:22px}
+.source b{color:#8de9c3}
+.big-number{font-size:62px;font-weight:900;color:var(--cyan)}
+.nav{position:absolute;right:48px;bottom:27px;display:flex;gap:10px;align-items:center;z-index:20}
+.nav button{background:rgba(22,48,77,.9);border:1px solid var(--line);color:#e9f5ff;border-radius:10px;padding:10px 16px;font-size:17px;cursor:pointer}
+.nav button:hover{border-color:var(--cyan);color:var(--cyan)}
+#counter{font-size:17px;color:#9fb4ce;min-width:72px;text-align:center}
+.progress{position:absolute;left:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--cyan),var(--violet));width:8.333%;transition:width .25s}
+.hint{position:absolute;left:112px;bottom:28px;color:#7188a5;font-size:16px}
+kbd{border:1px solid #47617e;border-radius:5px;padding:2px 7px;color:#b8cbe0}
+.diagram{display:flex;align-items:center;gap:12px;margin-top:24px}
+.diagram .box{flex:1;border:1px solid rgba(86,214,242,.25);background:rgba(16,40,67,.85);padding:20px 14px;border-radius:16px;text-align:center}
+.diagram .box strong{display:block;font-size:23px;margin-bottom:8px}
+.diagram .box small{font-size:17px;color:var(--muted)}
+.split{display:grid;grid-template-columns:1.05fr .95fr;gap:50px;align-items:center}
+.mock-window{border:1px solid rgba(120,170,220,.28);border-radius:20px;overflow:hidden;background:#0b1b30;box-shadow:0 28px 70px rgba(0,0,0,.3)}
+.mock-top{padding:17px 22px;background:#132b47;border-bottom:1px solid var(--line);display:flex;gap:9px}
+.dot{width:10px;height:10px;border-radius:50%;background:#4d6c8d}
+.mock-body{padding:26px;display:grid;gap:18px}
+.chat{padding:18px 20px;border-radius:14px;background:#132d4a;color:#dceafa;font-size:20px;line-height:1.45}
+.chat.answer{background:#102d37;border:1px solid rgba(85,214,165,.25)}
+@media print{html,body{overflow:visible;background:#fff}#stage{position:static;transform:none}.slide{display:block;position:relative;page-break-after:always}}
+</style>
+</head>
+<body>
+<div id="stage">
+<section class="slide active">
+  <div class="kicker">AI TALENT DEVELOPMENT PROGRAM · PROJECT PRESENTATION</div>
+  <div style="position:relative;z-index:2;width:920px;margin-top:105px">
+    <div class="pill">RAG · RETRIEVAL-AUGMENTED GENERATION</div>
+    <h1 style="margin-top:35px">打造精準知識大腦<br><span class="accent">智慧文件問答系統</span></h1>
+    <p class="subtitle">基於檢索增強生成技術的企業級知識導航</p>
+    <div style="margin-top:58px;display:flex;gap:18px;align-items:center;color:#9db2cc;font-size:22px">
+      <span>AI 新秀人才培育計畫</span><span style="color:#4f6a88">／</span><span>開發實作評選</span>
+    </div>
+  </div>
+  <div class="hero-art"><div class="orb"></div><div class="node n1">文件理解</div><div class="node n2">語意檢索</div><div class="node n3">可信引用</div><div class="node n4">智慧生成</div></div>
+  <div class="footer"><span>SMART KNOWLEDGE BRAIN</span><div class="line"></div><span>01 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">01 · PROBLEM</div><h2>企業知識很多，<span class="accent">真正找到卻不容易</span></h2>
+  <div class="grid two" style="margin-top:45px">
+    <div style="display:grid;gap:18px">
+      <div class="card"><div class="icon">▤</div><h3>資訊孤島</h3><p>公告、SOP、規章與技術文件分散於不同平台與資料夾。</p></div>
+      <div class="card"><div class="icon">⌕</div><h3>人工搜尋效率低</h3><p>使用者必須反覆翻找、詢問同事並自行比對資訊。</p></div>
+    </div>
+    <div style="display:grid;gap:18px">
+      <div class="card"><div class="icon">≋</div><h3>傳統搜尋不精準</h3><p>關鍵字比對難以理解語意、上下文與不同表述方式。</p></div>
+      <div class="card"><div class="icon">◷</div><h3>版本容易混淆</h3><p>新舊文件並存，可能引用過期規範或錯誤資訊。</p></div>
+    </div>
+  </div>
+  <div class="note" style="margin-top:24px">核心問題：如何讓使用者不必知道文件存放位置，也能快速取得正確、有依據的資訊？</div>
+  <div class="footer"><span>PROBLEM STATEMENT</span><div class="line"></div><span>02 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">02 · TECHNOLOGY STACK</div><h2>模組化技術選型：<span class="accent">可替換、可擴充</span></h2>
+  <div class="grid two" style="margin-top:45px;align-items:stretch">
+    <div class="card"><div class="tag">APPLICATION</div><h3>前端與後端</h3><p>Streamlit / Web UI<br>Python · FastAPI</p><p class="small" style="margin-top:15px">負責互動介面、API 與流程協調</p></div>
+    <div class="card"><div class="tag">RAG ORCHESTRATION</div><h3>開發框架</h3><p>LangChain / LlamaIndex</p><p class="small" style="margin-top:15px">串接文件解析、切割、檢索與生成</p></div>
+    <div class="card"><div class="tag">MODEL LAYER</div><h3>語言模型與嵌入模型</h3><p>GPT-4.1 / Claude<br>Embedding Model</p><p class="small" style="margin-top:15px">理解問題、向量化文字及生成答案</p></div>
+    <div class="card"><div class="tag">KNOWLEDGE STORE</div><h3>向量資料庫</h3><p>ChromaDB / Pinecone</p><p class="small" style="margin-top:15px">保存向量索引與文件 Metadata</p></div>
+  </div>
+  <div class="note" style="margin-top:24px">正式版本應依實際實作環境填入模型名稱、版本、部署方式與資料庫設定。</div>
+  <div class="footer"><span>TECHNOLOGY STACK</span><div class="line"></div><span>03 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">03 · SYSTEM ARCHITECTURE</div><h2>完整 RAG Pipeline：<span class="accent">先檢索，再生成</span></h2>
+  <div class="pill">A · 知識建立階段 / INDEXING</div>
+  <div class="flow">
+    <div class="step"><div class="icon" style="margin:0 auto">▤</div><b>文件匯入</b><span>PDF / DOCX / TXT</span></div><div class="arrow">›</div>
+    <div class="step"><div class="icon" style="margin:0 auto">✂</div><b>文本切割</b><span>Chunking</span></div><div class="arrow">›</div>
+    <div class="step"><div class="icon" style="margin:0 auto">◎</div><b>向量嵌入</b><span>Embedding</span></div><div class="arrow">›</div>
+    <div class="step"><div class="icon" style="margin:0 auto">▦</div><b>索引儲存</b><span>Vector DB</span></div>
+  </div>
+  <div class="pill" style="margin-top:45px">B · 即時問答階段 / RETRIEVAL & GENERATION</div>
+  <div class="flow">
+    <div class="step"><b>使用者提問</b><span>自然語言 Query</span></div><div class="arrow">›</div>
+    <div class="step"><b>語意檢索</b><span>Top-K / Filter</span></div><div class="arrow">›</div>
+    <div class="step"><b>LLM 生成</b><span>Grounded Answer</span></div><div class="arrow">›</div>
+    <div class="step"><b>來源引用</b><span>文件 / 頁碼 / 段落</span></div>
+  </div>
+  <p class="small" style="margin-top:30px">關鍵設計：檢索結果與來源 Metadata 一併傳遞至生成階段，確保回答可驗證。</p>
+  <div class="footer"><span>END-TO-END PIPELINE</span><div class="line"></div><span>04 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">04 · KNOWLEDGE PROCESSING</div><h2>檢索品質從資料處理開始</h2>
+  <div class="split" style="margin-top:38px">
+    <div>
+      <ul class="bullets">
+        <li>文件解析：抽取 PDF、DOCX 等文件文字與頁面資訊。</li>
+        <li>語意切割：依段落與標題保留內容完整性。</li>
+        <li>Chunk Size：以 500–800 tokens 作為初始測試範圍。</li>
+        <li>Overlap：以 100–150 tokens 保留相鄰區塊上下文。</li>
+        <li>Metadata：保存檔名、頁碼、版本與段落 ID。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="tag">CHUNKING EXAMPLE</div>
+      <h3 style="margin-top:15px">原始文件</h3>
+      <div style="background:#0b1b30;border-radius:12px;padding:20px;font-size:20px;line-height:1.6;color:#c8d8eb">第 1 章｜公司管理規範……<br>第 2 章｜員工請假制度……<br>第 3 章｜資訊安全管理……</div>
+      <div style="text-align:center;color:var(--cyan);font-size:30px;margin:12px">↓ Chunking</div>
+      <div class="grid two" style="gap:12px">
+        <div class="source"><b>Chunk 01</b><p class="small">公司管理規範</p><p class="small">Page 01 · V2</p></div>
+        <div class="source"><b>Chunk 02</b><p class="small">員工請假制度</p><p class="small">Page 02 · V2</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>DOCUMENT INGESTION</span><div class="line"></div><span>05 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">05 · TRACEABILITY</div><h2>每個答案，都能<span class="accent">回到原始依據</span></h2>
+  <div class="split" style="margin-top:38px">
+    <div>
+      <ul class="bullets">
+        <li>每個 Chunk 保留原始文件識別資訊。</li>
+        <li>回答同步回傳文件名稱、頁碼與段落 ID。</li>
+        <li>回答主張與檢索來源建立對應關係。</li>
+        <li>使用者可開啟原文，自行交叉驗證。</li>
+        <li>無法由來源支持的內容，不列為確定事實。</li>
+      </ul>
+    </div>
+    <div class="mock-window">
+      <div class="mock-top"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span style="margin-left:10px;color:#a9bfd8;font-size:17px">智慧文件助手</span></div>
+      <div class="mock-body">
+        <div class="chat">Q：員工請假應該如何申請？</div>
+        <div class="chat answer">員工應依公司請假規範提出申請，並完成主管核准程序。</div>
+        <div class="source"><b>來源 01 · 員工工作規則.pdf</b><p class="small" style="margin-top:8px">頁碼：第 12 頁</p><p style="font-size:18px;line-height:1.5;color:#d4e5f2;margin-top:10px">「員工申請請假時，應依公司規定填寫申請資料，並完成相關核准程序。」</p></div>
+        <div class="small">介面與引用內容為示意，正式展示請替換為實際文件。</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>GROUNDING & CITATION</span><div class="line"></div><span>06 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">06 · ROBUSTNESS & GUARDRAILS</div><h2>知道何時不回答，才是<span class="accent">可靠的 AI</span></h2>
+  <div class="grid three" style="margin-top:48px">
+    <div class="card"><div class="icon">⌕</div><h3>查無答案</h3><p>檢索證據低於門檻時，啟動拒答機制，不以模型常識補答案。</p><div class="pill" style="margin-top:24px">檢索門檻</div></div>
+    <div class="card"><div class="icon">⚑</div><h3>文件版本衝突</h3><p>依版本號、生效日期、文件狀態與權限判定適用資料。</p><div class="pill" style="margin-top:24px">版本治理</div></div>
+    <div class="card"><div class="icon">盾</div><h3>資料不足</h3><p>要求補充條件，並驗證回答主張是否受到引用證據支持。</p><div class="pill" style="margin-top:24px">證據驗證</div></div>
+  </div>
+  <div class="note" style="margin-top:35px">防禦邏輯：低相關度 → 拒答；資訊缺漏 → 澄清；版本不明 → 揭露衝突並交由規則判定。</div>
+  <div class="footer"><span>HALLUCINATION CONTROL</span><div class="line"></div><span>07 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">07 · LIVE DEMO</div><h2>從文件上傳到自然語言問答</h2>
+  <div class="split" style="margin-top:28px">
+    <div class="mock-window">
+      <div class="mock-top"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span style="margin-left:10px;color:#a9bfd8;font-size:17px">Knowledge Assistant · Demo UI</span></div>
+      <div class="mock-body">
+        <div class="chat"><b>文件知識庫</b><br><span class="small">員工手冊.pdf　✓ 已建立索引<br>資訊安全 SOP.docx　✓ 已建立索引</span></div>
+        <div class="chat">請問公司設備借用需要哪些步驟？</div>
+        <div class="chat answer">依據目前知識庫，設備借用需先提出申請，經主管核准後依管理流程領取。</div>
+        <div class="source"><b>引用來源：資訊設備管理 SOP.docx · 第 4 頁</b></div>
+      </div>
+    </div>
+    <div>
+      <ul class="bullets">
+        <li>上傳文件：支援常見辦公文件格式。</li>
+        <li>建立知識庫：自動解析、切割並建立索引。</li>
+        <li>自然語言提問：不必記憶關鍵字或檔案位置。</li>
+        <li>即時回答：整合檢索內容生成答案。</li>
+        <li>來源檢視：點擊引用，回查原始資料。</li>
+      </ul>
+      <div class="note" style="margin-top:30px">Demo 建議：實際展示「上傳 → 提問 → 回答 → 點擊來源」完整流程。</div>
+    </div>
+  </div>
+  <div class="footer"><span>USER EXPERIENCE</span><div class="line"></div><span>08 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">08 · CASE STUDY 01 & 02</div><h2>測試驗證：一般查詢與跨文件整合</h2>
+  <div class="grid two" style="margin-top:46px">
+    <div class="card" style="min-height:500px"><div class="pill">CASE A</div><h3 style="font-size:34px;margin-top:28px">一般文件查詢</h3><p style="margin-top:18px">測試問題：詢問特定文件中的明確規範。</p><div class="source" style="margin-top:30px"><b>預期結果</b><p style="margin-top:10px">找到正確文件與對應段落，回答內容受來源支持。</p></div><div style="margin-top:30px" class="tag">EVALUATION</div><p style="margin-top:10px">Recall@K · Precision@K · Citation Accuracy</p></div>
+    <div class="card" style="min-height:500px"><div class="pill">CASE B</div><h3 style="font-size:34px;margin-top:28px">跨文件資訊整合</h3><p style="margin-top:18px">測試問題：需要整合兩份以上文件的資訊。</p><div class="source" style="margin-top:30px"><b>預期結果</b><p style="margin-top:10px">整合多個來源，並對各項主張分別提供引用。</p></div><div style="margin-top:30px" class="tag">EVALUATION</div><p style="margin-top:10px">Multi-document Recall · Faithfulness</p></div>
+  </div>
+  <div class="note" style="margin-top:24px">測試需建立標準答案與相關文件清單；成功率應以實測結果填寫，不以示意數字代替。</div>
+  <div class="footer"><span>RETRIEVAL EVALUATION</span><div class="line"></div><span>09 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">09 · CASE STUDY 03 & 04</div><h2>測試驗證：版本衝突與拒答能力</h2>
+  <div class="grid two" style="margin-top:46px">
+    <div class="card"><div class="pill">CASE C</div><h3 style="font-size:33px;margin-top:25px">文件內容衝突或更新</h3><div class="grid two" style="margin-top:28px;gap:14px"><div class="source"><b>V1 舊版</b><p class="small" style="margin-top:8px">歷史文件</p></div><div class="source"><b>V2 新版</b><p class="small" style="margin-top:8px">新生效版本</p></div></div><p style="margin-top:25px">驗證版本辨識、生效日期與衝突揭露。</p><div class="tag" style="margin-top:24px">KEY CHECK</div><p>是否引用有效版本，並避免混用新舊內容。</p></div>
+    <div class="card"><div class="pill">CASE D</div><h3 style="font-size:33px;margin-top:25px">不存在答案的問題</h3><div style="margin:28px 0;padding:26px;background:#0b1b30;border-radius:14px;text-align:center"><div style="font-size:24px;color:#dce9f7">知識庫中沒有相關資料</div><div style="font-size:48px;color:var(--gold);margin:15px">↓</div><div style="font-size:27px;font-weight:800;color:var(--green)">拒絕推測 / 明確告知</div></div><p>驗證系統能否在缺乏證據時拒絕生成。</p><div class="tag" style="margin-top:24px">KEY CHECK</div><p>拒答準確性與錯誤回答率。</p></div>
+  </div>
+  <div class="footer"><span>ROBUSTNESS EVALUATION</span><div class="line"></div><span>10 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">10 · LEARNINGS & ROADMAP</div><h2>從可用原型，走向<span class="accent">可信任的企業知識系統</span></h2>
+  <div class="grid three" style="margin-top:42px">
+    <div class="card"><div class="icon">⌕</div><h3>檢索精確度</h3><p>語意相似不等於最能回答問題；需降低無關片段干擾。</p><div class="tag" style="margin-top:24px">RERANKING</div></div>
+    <div class="card"><div class="icon">▧</div><h3>資料涵蓋率</h3><p>掃描 PDF 與圖片文件仍需辨識，擴大可用知識來源。</p><div class="tag" style="margin-top:24px">OCR / MULTIMODAL</div></div>
+    <div class="card"><div class="icon">⇄</div><h3>檢索策略</h3><p>結合語意與關鍵字搜尋，改善專有名詞及精確條件查詢。</p><div class="tag" style="margin-top:24px">HYBRID SEARCH</div></div>
+  </div>
+  <div class="flow" style="margin-top:36px">
+    <div class="step"><b>Phase 1</b><span>基礎功能完善<br>引用與檢索測試</span></div><div class="arrow">›</div>
+    <div class="step"><b>Phase 2</b><span>智慧檢索升級<br>Reranking / OCR</span></div><div class="arrow">›</div>
+    <div class="step"><b>Phase 3</b><span>企業整合應用<br>權限與流程自動化</span></div>
+  </div>
+  <div class="footer"><span>LEARNINGS & FUTURE</span><div class="line"></div><span>11 / 12</span></div>
+</section>
+<section class="slide">
+  <div class="kicker">11 · CONCLUSION</div>
+  <div style="position:absolute;left:112px;top:210px;width:1080px">
+    <div class="pill">FROM DOCUMENT SEARCH TO KNOWLEDGE ASSISTANT</div>
+    <h1 style="font-size:72px;margin-top:40px">讓知識被找到，<br><span class="accent">讓答案有依據。</span></h1>
+    <p class="lead" style="margin-top:30px">這不只是一套搜尋工具，更是企業的智慧知識助手。</p>
+    <div class="grid three" style="margin-top:58px">
+      <div><div class="icon">▦</div><h3>找得到</h3><p class="small">語意檢索與知識整合</p></div>
+      <div><div class="icon">◎</div><h3>說得清</h3><p class="small">自然語言生成與整理</p></div>
+      <div><div class="icon">盾</div><h3>可驗證</h3><p class="small">來源引用與異常防禦</p></div>
+    </div>
+    <div style="margin-top:75px;font-size:28px;font-weight:800;letter-spacing:5px;color:#c6d9ee">THANK YOU · Q&A</div>
+  </div>
+  <div class="hero-art" style="right:20px;top:250px;transform:scale(.85)"><div class="orb"></div><div class="node n1">Knowledge</div><div class="node n2">Retrieval</div><div class="node n3">Evidence</div><div class="node n4">Trust</div></div>
+  <div class="footer"><span>SMART KNOWLEDGE BRAIN</span><div class="line"></div><span>12 / 12</span></div>
+</section>
+<div class="hint">操作：<kbd>←</kbd> <kbd>→</kbd> 切換投影片　<kbd>F</kbd> 全螢幕</div>
+<div class="nav"><button id="prev" aria-label="上一頁">← 上一頁</button><span id="counter">01 / 12</span><button id="next" aria-label="下一頁">下一頁 →</button></div>
+<div class="progress" id="progress"></div>
+</div>
+<script>
+const slides=[...document.querySelectorAll('.slide')];let current=0;
+const stage=document.getElementById('stage');
+function fit(){const scale=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform=`translate(-50%,-50%) scale(${scale})`;}
+function show(i){current=Math.max(0,Math.min(slides.length-1,i));slides.forEach((s,n)=>s.classList.toggle('active',n===current));document.getElementById('counter').textContent=String(current+1).padStart(2,'0')+' / '+String(slides.length).padStart(2,'0');document.getElementById('progress').style.width=((current+1)/slides.length*100)+'%';}
+document.getElementById('prev').onclick=()=>show(current-1);document.getElementById('next').onclick=()=>show(current+1);
+addEventListener('resize',fit);addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(current+1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();show(current-1)}if(e.key.toLowerCase()==='f'){if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();else document.exitFullscreen?.()}if(e.key==='Home')show(0);if(e.key==='End')show(slides.length-1)});
+let startX=null;stage.addEventListener('touchstart',e=>startX=e.touches[0].clientX,{passive:true});stage.addEventListener('touchend',e=>{if(startX===null)return;let dx=e.changedTouches[0].clientX-startX;if(Math.abs(dx)>70)show(current+(dx<0?1:-1));startX=null},{passive:true});
+fit();show(0);
+</script>
+</body>
+</html>
